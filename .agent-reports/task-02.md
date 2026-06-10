@@ -20,7 +20,7 @@
 
 ## 提交 SHA
 
-- 提交后生成；见最终回复中的 commit SHA。
+- 初始 Task 2 提交：`e8934b3d315c2f480edab07338bd1675fc9b43f3`
 
 ## Code quality review 修复摘要（2026-06-10）
 
@@ -36,4 +36,4 @@
 - `FileStore.Save` 写入后显式 `os.Chmod(path, 0o600)`，收紧已有宽权限配置文件。
 - `forgejo config unset-token` 对缺失配置文件按空配置处理，成功保存空 token 配置并输出 `Token removed`。
 
-修复提交 SHA：提交后生成；最终回复中提供。
+修复提交 SHA：`a12ddd59df87a93b24b5ad02c23b64252e54885f`
