@@ -34,4 +34,4 @@ go test ./internal/execute -run TestParseInvocation -v -count=1
 
 ## 提交 SHA
 
-待提交后补充。
+adc8cbd
