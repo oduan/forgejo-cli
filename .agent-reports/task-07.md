@@ -58,4 +58,4 @@ ok  	github.com/oduan/forgejo-cli/internal/registry	0.020s
 
 ## 提交
 
-提交 SHA：待提交后补充。
+提交 SHA：84bd859
