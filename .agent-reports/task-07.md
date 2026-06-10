@@ -117,4 +117,4 @@ ok  	github.com/oduan/forgejo-cli/internal/output	(cached)
 ok  	github.com/oduan/forgejo-cli/internal/registry	(cached)
 ```
 
-修复提交 SHA：待提交后补充。
+修复提交 SHA：66e49bc
