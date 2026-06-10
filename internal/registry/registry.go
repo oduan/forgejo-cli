@@ -29,9 +29,16 @@ func New(ops []Operation, aliases map[string]string) (Registry, error) {
 		aliases:    make(map[string]string, len(aliases)),
 	}
 
-	copy(r.operations, ops)
+	for i, op := range ops {
+		r.operations[i] = cloneOperation(op)
+	}
 	for alias, canonical := range aliases {
 		r.aliases[alias] = canonical
+	}
+	for alias, canonical := range r.aliases {
+		if _, ok := r.aliases[canonical]; ok {
+			return Registry{}, fmt.Errorf("alias %q points to alias %q", alias, canonical)
+		}
 	}
 
 	for _, op := range r.operations {
@@ -48,7 +55,10 @@ func New(ops []Operation, aliases map[string]string) (Registry, error) {
 
 func (r Registry) Lookup(resource, action string) (Operation, bool) {
 	op, ok := r.byKey[registryKey(r.CanonicalResource(resource), action)]
-	return op, ok
+	if !ok {
+		return Operation{}, false
+	}
+	return cloneOperation(op), true
 }
 
 func (r Registry) CanonicalResource(resource string) string {
@@ -63,7 +73,7 @@ func (r Registry) Actions(resource string) []Operation {
 	var out []Operation
 	for _, op := range r.operations {
 		if r.CanonicalResource(op.Resource) == canonical {
-			out = append(out, op)
+			out = append(out, cloneOperation(op))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -74,8 +84,16 @@ func (r Registry) Actions(resource string) []Operation {
 
 func (r Registry) Operations() []Operation {
 	out := make([]Operation, len(r.operations))
-	copy(out, r.operations)
+	for i, op := range r.operations {
+		out[i] = cloneOperation(op)
+	}
 	return out
+}
+
+func cloneOperation(op Operation) Operation {
+	op.PathParams = append([]string(nil), op.PathParams...)
+	op.QueryParams = append([]string(nil), op.QueryParams...)
+	return op
 }
 
 func registryKey(resource, action string) string {
