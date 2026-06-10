@@ -122,7 +122,7 @@ func runConfig(args []string, opts Options) int {
 		fmt.Fprintln(stdout, cfg.AccessToken)
 		return 0
 	case "unset-token":
-		cfg, err := store.Load()
+		cfg, err := loadExistingOrEmpty(store)
 		if err != nil {
 			fmt.Fprintf(stderr, "load config: %v\n", err)
 			return 1

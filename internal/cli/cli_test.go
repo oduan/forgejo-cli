@@ -122,6 +122,33 @@ func TestConfigSetGetAndUnsetToken(t *testing.T) {
 	}
 }
 
+func TestConfigUnsetTokenCreatesEmptyConfigWhenMissing(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("FORGEJO_CLI_CONFIG", configPath)
+
+	exitCode, stdout, stderr := runCLI(t, []string{"config", "unset-token"})
+	if exitCode != 0 {
+		t.Fatalf("unset-token exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if strings.TrimSpace(stdout) != "Token removed" {
+		t.Fatalf("unset-token stdout = %q, want Token removed", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("unset-token stderr = %q, want empty", stderr)
+	}
+	if _, err := os.Stat(configPath); err != nil {
+		t.Fatalf("config file was not created: %v", err)
+	}
+
+	exitCode, stdout, stderr = runCLI(t, []string{"config", "get-token"})
+	if exitCode != 0 {
+		t.Fatalf("get-token exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if strings.TrimSpace(stdout) != "" {
+		t.Fatalf("get-token stdout = %q, want empty", stdout)
+	}
+}
+
 func runCLI(t *testing.T, args []string) (int, string, string) {
 	t.Helper()
 

@@ -21,3 +21,19 @@
 ## 提交 SHA
 
 - 提交后生成；见最终回复中的 commit SHA。
+
+## Code quality review 修复摘要（2026-06-10）
+
+- RED（config permission）：`go test ./internal/config ./internal/cli -run 'TestFileStoreSaveTightens|TestConfigUnsetTokenCreates' -v`
+  - 结果：Windows 上 `TestFileStoreSaveTightensExistingFilePermissions` 按平台限制跳过；`TestConfigUnsetTokenCreatesEmptyConfigWhenMissing` 失败，确认缺文件 unset-token 问题存在。
+- GREEN（review fixes）：`gofmt -w internal/config/config.go internal/config/config_test.go internal/cli/cli.go internal/cli/cli_test.go && go test ./internal/config ./internal/cli -run 'TestFileStoreSaveTightens|TestConfigUnsetTokenCreates' -v`
+  - 结果：通过（Windows 上权限测试跳过）。
+- 最终验证：`go test ./internal/config ./internal/cli -v`
+  - 结果：通过（Windows 上权限测试跳过）。
+
+修复内容：
+
+- `FileStore.Save` 写入后显式 `os.Chmod(path, 0o600)`，收紧已有宽权限配置文件。
+- `forgejo config unset-token` 对缺失配置文件按空配置处理，成功保存空 token 配置并输出 `Token removed`。
+
+修复提交 SHA：提交后生成；最终回复中提供。

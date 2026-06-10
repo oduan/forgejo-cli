@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -63,6 +64,33 @@ func TestFileStoreSaveLoadRoundTripAndUnsetToken(t *testing.T) {
 	}
 	if got != want {
 		t.Fatalf("Load() after unset = %#v, want %#v", got, want)
+	}
+}
+
+func TestFileStoreSaveTightensExistingFilePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file permission bits are not enforced consistently on Windows")
+	}
+
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"base_url":"https://forgejo.invalid","access_token":"old"}`), 0o600); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	if err := os.Chmod(path, 0o666); err != nil {
+		t.Fatalf("Chmod() error = %v", err)
+	}
+
+	store := FileStore{Path: path}
+	if err := store.Save(Config{BaseURL: "https://forgejo.invalid", AccessToken: "new"}); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("Stat() error = %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("file mode = %v, want 0600", got)
 	}
 }
 

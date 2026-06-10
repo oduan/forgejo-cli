@@ -64,7 +64,10 @@ func (s FileStore) Save(cfg Config) error {
 	}
 	data = append(data, '\n')
 
-	return os.WriteFile(s.Path, data, 0o600)
+	if err := os.WriteFile(s.Path, data, 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(s.Path, 0o600)
 }
 
 func MaskToken(token string) string {
