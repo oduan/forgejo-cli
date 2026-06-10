@@ -2,6 +2,7 @@ package httpclient
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -112,10 +113,58 @@ func TestDoReturnsDefensiveHeaderCopy(t *testing.T) {
 	}
 }
 
+func TestDoReturnsErrorWhenResponseBodyIsNil(t *testing.T) {
+	client := Client{Doer: staticDoer{resp: &http.Response{
+		StatusCode: http.StatusNoContent,
+		Header:     make(http.Header),
+		Body:       nil,
+	}}}
+
+	_, err := client.Do(context.Background(), Request{Method: http.MethodGet, URL: "https://forgejo.invalid"})
+	if err == nil {
+		t.Fatal("Do() error = nil, want error")
+	}
+	if err.Error() != "response body is nil" {
+		t.Fatalf("Do() error = %q, want response body is nil", err.Error())
+	}
+}
+
+func TestDoClosesResponseBodyWhenDoerReturnsResponseAndError(t *testing.T) {
+	body := &recordingBody{Reader: strings.NewReader("partial")}
+	wantErr := errors.New("transport failed")
+	client := Client{Doer: staticDoer{
+		resp: &http.Response{
+			StatusCode: http.StatusBadGateway,
+			Header:     make(http.Header),
+			Body:       body,
+		},
+		err: wantErr,
+	}}
+
+	_, err := client.Do(context.Background(), Request{Method: http.MethodGet, URL: "https://forgejo.invalid"})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("Do() error = %v, want %v", err, wantErr)
+	}
+	if !body.closed {
+		t.Fatal("response body was not closed")
+	}
+}
+
 type staticDoer struct {
 	resp *http.Response
+	err  error
 }
 
 func (d staticDoer) Do(*http.Request) (*http.Response, error) {
-	return d.resp, nil
+	return d.resp, d.err
+}
+
+type recordingBody struct {
+	*strings.Reader
+	closed bool
+}
+
+func (b *recordingBody) Close() error {
+	b.closed = true
+	return nil
 }

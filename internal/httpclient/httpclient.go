@@ -3,6 +3,7 @@ package httpclient
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 )
@@ -53,7 +54,13 @@ func (c Client) Do(ctx context.Context, req Request) (Response, error) {
 
 	httpResp, err := doer.Do(httpReq)
 	if err != nil {
+		if httpResp != nil && httpResp.Body != nil {
+			_ = httpResp.Body.Close()
+		}
 		return Response{}, err
+	}
+	if httpResp.Body == nil {
+		return Response{}, errors.New("response body is nil")
 	}
 	defer httpResp.Body.Close()
 

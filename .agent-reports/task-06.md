@@ -48,3 +48,27 @@
   - 结果：通过。
 
 修复提交：41b1db37db6f292f919fea406476819efa2c7eb0
+
+## Second code quality review 修复摘要
+
+### RED
+
+- `go test ./internal/httpclient -v`
+  - 结果：失败，符合预期。
+  - `TestDoReturnsErrorWhenResponseBodyIsNil` 失败：Doer 返回 non-nil response + nil Body 时发生 panic。
+- `go test ./internal/httpclient -run TestDoClosesResponseBodyWhenDoerReturnsResponseAndError -v`
+  - 结果：失败，符合预期。
+  - `TestDoClosesResponseBodyWhenDoerReturnsResponseAndError` 失败：Doer 同时返回 response 和 error 时 response body 未关闭。
+
+### GREEN
+
+- 修复：Doer 返回 error 时，如果 response/body 存在则先关闭 body，再返回原 error。
+- 修复：Doer 返回成功但 response Body 为 nil 时，返回显式错误 `response body is nil`。
+- `go test ./internal/httpclient -v`
+  - 结果：通过。
+- `go test ./internal/httpclient ./internal/output -v`
+  - 结果：通过。
+- `go test ./...`
+  - 结果：通过。
+
+第二轮修复提交：提交后补充。
