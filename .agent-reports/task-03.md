@@ -59,4 +59,4 @@ ok  	github.com/oduan/forgejo-cli/internal/registry	0.016s
 
 ## 提交
 
-提交 SHA：将在提交后由 `git rev-parse HEAD` 确认。
+提交 SHA：3bf9c2841861ae98ff56f4dba22da308a80f7202
