@@ -72,12 +72,19 @@ func nextFlagValue(args []string, index *int) (string, bool) {
 	if *index+1 >= len(args) {
 		return "", false
 	}
+	value := args[*index+1]
+	if strings.HasPrefix(value, "--") {
+		return "", false
+	}
 	*index = *index + 1
-	return args[*index], true
+	return value, true
 }
 
 func readBody(value string, stdin io.Reader) ([]byte, error) {
 	if value == "-" {
+		if stdin == nil {
+			return nil, fmt.Errorf("stdin is required for --body -")
+		}
 		return io.ReadAll(stdin)
 	}
 	path := strings.TrimPrefix(value, "@")

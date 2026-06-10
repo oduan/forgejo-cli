@@ -76,6 +76,36 @@ func TestParseInvocationRejectsUnknownFlag(t *testing.T) {
 	}
 }
 
+func TestParseInvocationRequiresStdinForBodyDash(t *testing.T) {
+	_, err := ParseInvocation([]string{"--body", "-"}, nil)
+	if err == nil {
+		t.Fatal("ParseInvocation() error = nil, want error")
+	}
+	if err.Error() != "stdin is required for --body -" {
+		t.Fatalf("error = %q, want stdin required", err.Error())
+	}
+}
+
+func TestParseInvocationRejectsFlagAsQueryValue(t *testing.T) {
+	_, err := ParseInvocation([]string{"--query", "--body-json", "{}"}, strings.NewReader(""))
+	if err == nil {
+		t.Fatal("ParseInvocation() error = nil, want error")
+	}
+	if err.Error() != "missing value for --query" {
+		t.Fatalf("error = %q, want missing query value", err.Error())
+	}
+}
+
+func TestParseInvocationRejectsFlagAsBodyJSONValue(t *testing.T) {
+	_, err := ParseInvocation([]string{"--body-json", "--query"}, strings.NewReader(""))
+	if err == nil {
+		t.Fatal("ParseInvocation() error = nil, want error")
+	}
+	if err.Error() != "missing value for --body-json" {
+		t.Fatalf("error = %q, want missing body-json value", err.Error())
+	}
+}
+
 func TestParseInvocationReadsBodyFromFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "body.json")
 	if err := os.WriteFile(path, []byte(`{"title":"file"}`), 0o600); err != nil {
