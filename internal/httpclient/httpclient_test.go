@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -90,4 +91,31 @@ func TestDoWithoutBodyDoesNotSetContentType(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Do() error = %v", err)
 	}
+}
+
+func TestDoReturnsDefensiveHeaderCopy(t *testing.T) {
+	originalHeader := http.Header{"X-Test": []string{"original"}}
+	client := Client{Doer: staticDoer{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     originalHeader,
+		Body:       io.NopCloser(strings.NewReader("{}")),
+	}}}
+
+	got, err := client.Do(context.Background(), Request{Method: http.MethodGet, URL: "https://forgejo.invalid"})
+	if err != nil {
+		t.Fatalf("Do() error = %v", err)
+	}
+
+	got.Header.Set("X-Test", "changed")
+	if originalHeader.Get("X-Test") != "original" {
+		t.Fatalf("original header = %q, want original", originalHeader.Get("X-Test"))
+	}
+}
+
+type staticDoer struct {
+	resp *http.Response
+}
+
+func (d staticDoer) Do(*http.Request) (*http.Response, error) {
+	return d.resp, nil
 }

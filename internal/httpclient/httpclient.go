@@ -64,7 +64,7 @@ func (c Client) Do(ctx context.Context, req Request) (Response, error) {
 
 	return Response{
 		StatusCode: httpResp.StatusCode,
-		Header:     httpResp.Header,
+		Header:     httpResp.Header.Clone(),
 		Body:       respBody,
 	}, nil
 }

@@ -27,4 +27,24 @@
 
 ## 提交 SHA
 
-提交后补充。
+初始实现提交：caa9a80af151f501fb602d1ac613d86ffc50854f
+
+## Code quality review 修复摘要
+
+### RED
+
+- `go test ./internal/httpclient ./internal/output -v`
+  - 结果：失败，符合预期。
+  - `TestDoReturnsDefensiveHeaderCopy` 失败：mutate returned `Response.Header` 会修改原始 header map。
+  - `TestWriteBodyWithNilWriterReturnsError` 失败：`WriteBody(nil, ...)` panic。
+
+### GREEN
+
+- 修复：`httpclient.Client.Do` 返回 `httpResp.Header.Clone()`。
+- 修复：`output.WriteBody` 在 writer 为 nil 时返回 `output writer is nil` 错误。
+- `go test ./internal/httpclient ./internal/output -v`
+  - 结果：通过。
+- `go test ./...`
+  - 结果：通过。
+
+修复提交：提交后补充。

@@ -74,3 +74,10 @@ func TestWriteBodyPrintsNothingForEmptyOrWhitespaceOnlyBody(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteBodyWithNilWriterReturnsError(t *testing.T) {
+	err := WriteBody(nil, []byte(`{"ok":true}`))
+	if err == nil {
+		t.Fatal("WriteBody() error = nil, want error")
+	}
+}

@@ -3,10 +3,15 @@ package output
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 )
 
 func WriteBody(w io.Writer, body []byte) error {
+	if w == nil {
+		return errors.New("output writer is nil")
+	}
+
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 {
 		return nil
