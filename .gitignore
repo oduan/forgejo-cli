@@ -1,1 +1,6 @@
 .worktrees/
+/forgejo
+/dist/
+/coverage.out
+*.test
+*.tmp
