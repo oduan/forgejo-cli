@@ -38,6 +38,9 @@ func (r Runner) Run(ctx context.Context, resource, action string, args []string)
 		return err
 	}
 
+	if r.Store == nil {
+		return fmt.Errorf("config store is not configured")
+	}
 	cfg, err := r.Store.Load()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
