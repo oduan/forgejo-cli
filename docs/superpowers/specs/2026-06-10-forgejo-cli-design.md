@@ -113,6 +113,16 @@ skills/forgejo-cli  reusable AI-agent skill
 
 The generated registry is the source of truth for the selected API commands. It stores resource, action, HTTP method, path template, path parameters, query parameter names, body support, and operation ID.
 
+## Implementation Principles
+
+- Use test-driven development for all production behavior: write a focused failing test first, run it and confirm the expected failure, implement the smallest code needed to pass, then refactor while tests stay green.
+- Keep modules small and purpose-specific. Each internal package should expose a narrow interface and hide implementation details.
+- Prefer explicit dependencies over globals. Code that touches config files, stdin/stdout, HTTP, or environment variables should be testable through injected paths, readers, writers, clients, or environment lookup functions.
+- Keep generated code separate from hand-written code. Generated registry data can be large; behavior around lookup, binding, and execution must remain in small hand-written packages with direct unit tests.
+- Use Go standard-library conventions where practical: `context.Context` for HTTP execution, `errors.Is`/`errors.As` or wrapped errors for diagnostics, table-driven tests for parsing and binding, and `httptest.Server` for HTTP behavior.
+- Avoid unnecessary dependencies. Add third-party packages only when they materially improve CLI parsing, release quality, or maintainability.
+- Make command behavior deterministic. Tests should not require a real Forgejo server, network access, a user home directory, or a real access token.
+
 ## Swagger-Driven Command Registry
 
 A generator reads a Swagger 2.0 document and emits `internal/registry/generated.go`.
@@ -206,7 +216,16 @@ GitHub Actions workflows:
 
 ## Testing Strategy
 
-Use TDD for implementation.
+Use strict TDD for implementation. No production behavior should be added until a test has first failed for the intended reason.
+
+For each behavior:
+
+1. Write one focused failing test.
+2. Run the targeted test and confirm it fails because the behavior is missing.
+3. Implement the smallest production change that can pass the test.
+4. Re-run the targeted test and confirm it passes.
+5. Run the relevant package tests before moving to the next behavior.
+6. Refactor only while tests remain green.
 
 Core tests:
 
@@ -215,10 +234,18 @@ Core tests:
 - Path argument binding and missing-argument errors.
 - Query parsing for repeated `--query key=value` flags.
 - Body loading from file, stdin, and inline JSON.
-- Authenticated HTTP client header behavior.
+- Authenticated HTTP client header behavior using `httptest.Server` or a custom `http.RoundTripper`.
 - Non-2xx HTTP error handling.
 - CLI command examples through subprocess or command runner tests.
+- Generator behavior for selected tags, aliases, collision detection, and generated operation coverage.
 - Skill file structure and README installation instructions.
+
+Preferred test style:
+
+- Use table-driven tests for parsers, binders, registry lookup, URL construction, and output formatting.
+- Use temporary directories for config tests.
+- Use in-memory readers and writers for command tests.
+- Avoid tests that depend on network access, user-specific config, or real access tokens.
 
 ## Security Considerations
 
@@ -230,9 +257,11 @@ Core tests:
 
 ## Acceptance Criteria
 
+- Every new production behavior has a test that was observed failing before implementation.
 - `go test ./...` passes.
 - `go vet ./...` passes.
 - `go build ./cmd/forgejo` succeeds.
+- Internal packages remain modular: config, registry, execution, HTTP, output, CLI wiring, and generator concerns are separated.
 - CLI can set URL and token in a config file.
 - CLI can execute selected resource commands via generated metadata.
 - All selected API-tag operations are present in the registry.
