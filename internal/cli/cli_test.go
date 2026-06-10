@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/oduan/forgejo-cli/internal/config"
+	"github.com/oduan/forgejo-cli/internal/registry"
 )
 
 func TestRunShowsHelpWithNoArgs(t *testing.T) {
@@ -32,6 +33,72 @@ func TestRunShowsHelpWithNoArgs(t *testing.T) {
 	}
 	if stderr.Len() != 0 {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
+	}
+}
+
+func TestRunShowsGeneratedCommandsWithNoArgs(t *testing.T) {
+	reg, err := registry.Generated()
+	if err != nil {
+		t.Fatalf("registry.Generated() error = %v", err)
+	}
+
+	exitCode, stdout, stderr := runCLI(t, nil)
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0", exitCode)
+	}
+	for _, command := range []string{"config", "repo", "repository", "user"} {
+		if !strings.Contains(stdout, command) {
+			t.Fatalf("stdout = %q, want generated command %q", stdout, command)
+		}
+	}
+	for alias := range registry.GeneratedAliases {
+		if !strings.Contains(stdout, alias) {
+			t.Fatalf("stdout = %q, want generated alias %q", stdout, alias)
+		}
+	}
+	for _, op := range reg.Operations() {
+		if !strings.Contains(stdout, op.Resource) {
+			t.Fatalf("stdout = %q, want generated resource %q", stdout, op.Resource)
+		}
+	}
+	for _, stale := range []string{"notification", "package", "issue"} {
+		if strings.Contains(stdout, stale) {
+			t.Fatalf("stdout = %q, must not include non-generated command %q", stdout, stale)
+		}
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+}
+
+func TestConfigHelpListsSubcommands(t *testing.T) {
+	exitCode, stdout, stderr := runCLI(t, []string{"config"})
+
+	if exitCode != 1 {
+		t.Fatalf("exit code = %d, want 1", exitCode)
+	}
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty", stdout)
+	}
+	for _, command := range []string{"path", "set-url", "get-url", "set-token", "get-token", "unset-token"} {
+		if !strings.Contains(stderr, command) {
+			t.Fatalf("stderr = %q, want config subcommand %q", stderr, command)
+		}
+	}
+}
+
+func TestResourceHelpListsActions(t *testing.T) {
+	exitCode, stdout, stderr := runCLI(t, []string{"repo"})
+
+	if exitCode != 1 {
+		t.Fatalf("exit code = %d, want 1", exitCode)
+	}
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, "Usage: forgejo repo <action>") || !strings.Contains(stderr, "get") {
+		t.Fatalf("stderr = %q, want repo usage with get action", stderr)
 	}
 }
 
@@ -125,6 +192,43 @@ func TestConfigSetGetAndUnsetToken(t *testing.T) {
 	}
 	if strings.TrimSpace(stdout) != "" {
 		t.Fatalf("get-token after unset stdout = %q, want empty", stdout)
+	}
+}
+
+func TestConfigGetURLReturnsEmptyWhenConfigMissing(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "missing.json")
+	t.Setenv("FORGEJO_CLI_CONFIG", configPath)
+
+	exitCode, stdout, stderr := runCLI(t, []string{"config", "get-url"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if stdout != "\n" {
+		t.Fatalf("stdout = %q, want empty line", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+}
+
+func TestConfigGetTokenReturnsEmptyWhenConfigMissing(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "missing.json")
+	t.Setenv("FORGEJO_CLI_CONFIG", configPath)
+
+	exitCode, stdout, stderr := runCLI(t, []string{"config", "get-token"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if stdout != "\n" {
+		t.Fatalf("stdout = %q, want empty line", stdout)
+	}
+	if strings.Contains(stdout, "secret") || strings.Contains(stderr, "secret") {
+		t.Fatalf("output must not leak token: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
 	}
 }
 

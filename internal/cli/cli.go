@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
+	"strings"
 
 	"github.com/oduan/forgejo-cli/internal/config"
 	"github.com/oduan/forgejo-cli/internal/execute"
@@ -33,7 +35,7 @@ func Run(ctx context.Context, opts Options) int {
 	}
 	if len(opts.Args) == 0 {
 		fmt.Fprintln(stdout, "Usage: forgejo <command>")
-		fmt.Fprintln(stdout, "Commands: config, notification, org, organization, package, issue, repo, repository, user")
+		fmt.Fprintf(stdout, "Commands: %s\n", strings.Join(commandNames(), ", "))
 		return 0
 	}
 	if opts.Args[0] == "config" {
@@ -42,8 +44,7 @@ func Run(ctx context.Context, opts Options) int {
 		return runConfig(opts.Args[1:], opts)
 	}
 	if len(opts.Args) < 2 {
-		fmt.Fprintf(stderr, "missing action for resource: %s\n", opts.Args[0])
-		return 1
+		return runResourceHelp(opts.Args[0], stderr)
 	}
 
 	getenv := opts.Env
@@ -76,6 +77,51 @@ func Run(ctx context.Context, opts Options) int {
 	return 0
 }
 
+func commandNames() []string {
+	reg, err := registry.Generated()
+	if err != nil {
+		return []string{"config"}
+	}
+
+	seen := map[string]bool{"config": true}
+	for _, op := range reg.Operations() {
+		seen[op.Resource] = true
+	}
+	for alias, canonical := range registry.GeneratedAliases {
+		seen[alias] = true
+		seen[canonical] = true
+	}
+
+	commands := make([]string, 0, len(seen))
+	for command := range seen {
+		commands = append(commands, command)
+	}
+	sort.Strings(commands)
+	return commands
+}
+
+func runResourceHelp(resource string, stderr io.Writer) int {
+	reg, err := registry.Generated()
+	if err != nil {
+		fmt.Fprintf(stderr, "registry: %v\n", err)
+		return 1
+	}
+
+	actions := reg.Actions(resource)
+	if len(actions) == 0 {
+		fmt.Fprintf(stderr, "unknown command: forgejo %s\n", resource)
+		return 1
+	}
+
+	names := make([]string, 0, len(actions))
+	for _, action := range actions {
+		names = append(names, action.Action)
+	}
+	fmt.Fprintf(stderr, "Usage: forgejo %s <action>\n", resource)
+	fmt.Fprintf(stderr, "Actions: %s\n", strings.Join(names, ", "))
+	return 1
+}
+
 func runConfig(args []string, opts Options) int {
 	stdout := opts.Stdout
 	if stdout == nil {
@@ -98,7 +144,7 @@ func runConfig(args []string, opts Options) int {
 	store := config.FileStore{Path: path}
 
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "missing config command")
+		printConfigUsage(stderr)
 		return 1
 	}
 
@@ -124,7 +170,7 @@ func runConfig(args []string, opts Options) int {
 		fmt.Fprintln(stdout, "URL saved")
 		return 0
 	case "get-url":
-		cfg, err := store.Load()
+		cfg, err := loadExistingOrEmpty(store)
 		if err != nil {
 			fmt.Fprintf(stderr, "load config: %v\n", err)
 			return 1
@@ -149,7 +195,7 @@ func runConfig(args []string, opts Options) int {
 		fmt.Fprintln(stdout, "Token saved")
 		return 0
 	case "get-token":
-		cfg, err := store.Load()
+		cfg, err := loadExistingOrEmpty(store)
 		if err != nil {
 			fmt.Fprintf(stderr, "load config: %v\n", err)
 			return 1
@@ -171,8 +217,14 @@ func runConfig(args []string, opts Options) int {
 		return 0
 	default:
 		fmt.Fprintf(stderr, "unknown config command: %s\n", args[0])
+		printConfigUsage(stderr)
 		return 1
 	}
+}
+
+func printConfigUsage(stderr io.Writer) {
+	fmt.Fprintln(stderr, "Usage: forgejo config <command>")
+	fmt.Fprintln(stderr, "Commands: path, set-url, get-url, set-token, get-token, unset-token")
 }
 
 func loadExistingOrEmpty(store config.FileStore) (config.Config, error) {
