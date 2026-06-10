@@ -8,18 +8,21 @@ import (
 	"os"
 
 	"github.com/oduan/forgejo-cli/internal/config"
+	"github.com/oduan/forgejo-cli/internal/execute"
+	"github.com/oduan/forgejo-cli/internal/httpclient"
+	"github.com/oduan/forgejo-cli/internal/registry"
 )
 
 type Options struct {
-	Args   []string
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
-	Env    func(string) string
+	Args     []string
+	Stdin    io.Reader
+	Stdout   io.Writer
+	Stderr   io.Writer
+	Env      func(string) string
+	HTTPDoer httpclient.Doer
 }
 
 func Run(ctx context.Context, opts Options) int {
-	_ = ctx
 	stdout := opts.Stdout
 	if stdout == nil {
 		stdout = io.Discard
@@ -38,7 +41,39 @@ func Run(ctx context.Context, opts Options) int {
 		opts.Stderr = stderr
 		return runConfig(opts.Args[1:], opts)
 	}
-	return 1
+	if len(opts.Args) < 2 {
+		fmt.Fprintf(stderr, "missing action for resource: %s\n", opts.Args[0])
+		return 1
+	}
+
+	getenv := opts.Env
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	path, err := config.Path(getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "config path: %v\n", err)
+		return 1
+	}
+	reg, err := registry.Generated()
+	if err != nil {
+		fmt.Fprintf(stderr, "registry: %v\n", err)
+		return 1
+	}
+
+	runner := execute.Runner{
+		Registry:    reg,
+		APIBasePath: registry.GeneratedAPIBasePath,
+		Store:       config.FileStore{Path: path},
+		HTTPClient:  httpclient.Client{Doer: opts.HTTPDoer},
+		Stdout:      stdout,
+		Stdin:       opts.Stdin,
+	}
+	if err := runner.Run(ctx, opts.Args[0], opts.Args[1], opts.Args[2:]); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
 }
 
 func runConfig(args []string, opts Options) int {

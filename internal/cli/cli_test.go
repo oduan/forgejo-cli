@@ -3,10 +3,16 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/oduan/forgejo-cli/internal/config"
 )
 
 func TestRunShowsHelpWithNoArgs(t *testing.T) {
@@ -146,6 +152,84 @@ func TestConfigUnsetTokenCreatesEmptyConfigWhenMissing(t *testing.T) {
 	}
 	if strings.TrimSpace(stdout) != "" {
 		t.Fatalf("get-token stdout = %q, want empty", stdout)
+	}
+}
+
+func TestResourceCommandDispatchesToRunner(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/user" {
+			t.Errorf("path = %s, want /api/v1/user", r.URL.Path)
+		}
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
+		if got := r.Header.Get("Authorization"); got != "token secret-token" {
+			t.Errorf("Authorization = %q, want token secret-token", got)
+		}
+		fmt.Fprint(w, `{"login":"alice"}`)
+	}))
+	defer server.Close()
+	writeConfig(t, server.URL, "secret-token")
+
+	exitCode, stdout, stderr := runCLI(t, []string{"user", "current"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if stdout != "{\n  \"login\": \"alice\"\n}\n" {
+		t.Fatalf("stdout = %q, want formatted JSON", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+}
+
+func TestRepoAliasDispatchesRepositoryCommand(t *testing.T) {
+	var gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		fmt.Fprint(w, `{"full_name":"owner/repo"}`)
+	}))
+	defer server.Close()
+	writeConfig(t, server.URL, "secret-token")
+
+	exitCode, _, stderr := runCLI(t, []string{"repo", "get", "owner", "repo"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if gotPath != "/api/v1/repos/owner/repo" {
+		t.Fatalf("path = %s, want /api/v1/repos/owner/repo", gotPath)
+	}
+}
+
+func TestUnknownResourceCommandPrintsHelpfulError(t *testing.T) {
+	writeConfig(t, "https://forgejo.invalid", "secret-token")
+
+	exitCode, stdout, stderr := runCLI(t, []string{"repo", "missing-action"})
+
+	if exitCode != 1 {
+		t.Fatalf("exit code = %d, want 1", exitCode)
+	}
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, "unknown command") {
+		t.Fatalf("stderr = %q, want unknown command", stderr)
+	}
+}
+
+func writeConfig(t *testing.T, baseURL, token string) {
+	t.Helper()
+
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv(config.EnvConfigPath, configPath)
+	data, err := json.Marshal(config.Config{BaseURL: baseURL, AccessToken: token})
+	if err != nil {
+		t.Fatalf("marshal config: %v", err)
+	}
+	if err := os.WriteFile(configPath, data, 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
 	}
 }
 
