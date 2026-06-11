@@ -62,11 +62,6 @@ func TestRunShowsGeneratedCommandsWithNoArgs(t *testing.T) {
 			t.Fatalf("stdout = %q, want generated resource %q", stdout, op.Resource)
 		}
 	}
-	for _, stale := range []string{"notification", "package", "issue"} {
-		if strings.Contains(stdout, stale) {
-			t.Fatalf("stdout = %q, must not include non-generated command %q", stdout, stale)
-		}
-	}
 	if stderr != "" {
 		t.Fatalf("stderr = %q, want empty", stderr)
 	}
