@@ -64,7 +64,7 @@ ok  	github.com/oduan/forgejo-cli/internal/swagger	(cached)
 ## 提交 SHA
 
 - 初始 Task 12 提交：`1b5979d`
-- 修复提交：提交创建后由最终回复报告；Git 提交无法在被提交文件中可靠包含自身最终 SHA。
+- 修复提交：`05fd8d7`
 
 ## CHANGES_REQUIRED 修复摘要
 
