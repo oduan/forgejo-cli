@@ -12,7 +12,7 @@ func TestSkillFileDocumentsGenericForgejoCLIUsage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("skills/forgejo-cli/SKILL.md should exist and be readable: %v", err)
 	}
-	content := string(contentBytes)
+	content := strings.ReplaceAll(string(contentBytes), "\r\n", "\n")
 
 	if !strings.HasPrefix(content, "---\n") {
 		t.Fatal("SKILL.md should start with YAML frontmatter")
@@ -79,7 +79,7 @@ func TestREADMEContainsHumanAndAgentUsage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("README.md should exist and be readable: %v", err)
 	}
-	content := string(contentBytes)
+	content := strings.ReplaceAll(string(contentBytes), "\r\n", "\n")
 
 	required := []string{
 		"github.com/oduan/forgejo-cli",
