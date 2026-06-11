@@ -62,6 +62,12 @@ func Run(ctx context.Context, opts Options) int {
 		return 1
 	}
 
+	if _, ok := reg.Lookup(opts.Args[0], opts.Args[1]); !ok {
+		fmt.Fprintf(stderr, "unknown command: forgejo %s %s\n", opts.Args[0], opts.Args[1])
+		printResourceUsage(reg, opts.Args[0], stderr)
+		return 1
+	}
+
 	runner := execute.Runner{
 		Registry:    reg,
 		APIBasePath: registry.GeneratedAPIBasePath,
@@ -107,10 +113,16 @@ func runResourceHelp(resource string, stderr io.Writer) int {
 		return 1
 	}
 
+	if !printResourceUsage(reg, resource, stderr) {
+		fmt.Fprintf(stderr, "unknown command: forgejo %s\n", resource)
+	}
+	return 1
+}
+
+func printResourceUsage(reg registry.Registry, resource string, stderr io.Writer) bool {
 	actions := reg.Actions(resource)
 	if len(actions) == 0 {
-		fmt.Fprintf(stderr, "unknown command: forgejo %s\n", resource)
-		return 1
+		return false
 	}
 
 	names := make([]string, 0, len(actions))
@@ -119,7 +131,7 @@ func runResourceHelp(resource string, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stderr, "Usage: forgejo %s <action>\n", resource)
 	fmt.Fprintf(stderr, "Actions: %s\n", strings.Join(names, ", "))
-	return 1
+	return true
 }
 
 func runConfig(args []string, opts Options) int {

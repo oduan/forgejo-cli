@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -302,6 +303,88 @@ func TestRepoAliasDispatchesRepositoryCommand(t *testing.T) {
 	}
 }
 
+func TestIssueListMissingPathArgsPrintsMissingPathParameter(t *testing.T) {
+	writeConfig(t, "https://forgejo.invalid", "secret-token")
+
+	exitCode, stdout, stderr := runCLI(t, []string{"issue", "list"})
+
+	if exitCode == 0 {
+		t.Fatalf("exit code = %d, want non-zero", exitCode)
+	}
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, "missing path parameter") || !strings.Contains(stderr, "owner") {
+		t.Fatalf("stderr = %q, want missing owner path parameter", stderr)
+	}
+}
+
+func TestIssueListSendsQueryToConfiguredServer(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
+		if r.URL.Path != "/api/v1/repos/owner/repo/issues" {
+			t.Errorf("path = %s, want /api/v1/repos/owner/repo/issues", r.URL.Path)
+		}
+		if got := r.URL.Query().Get("state"); got != "open" {
+			t.Errorf("state query = %q, want open", got)
+		}
+		fmt.Fprint(w, `[{"title":"Hello"}]`)
+	}))
+	defer server.Close()
+	writeConfig(t, server.URL, "secret-token")
+
+	exitCode, stdout, stderr := runCLI(t, []string{"issue", "list", "owner", "repo", "--query", "state=open"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if !strings.Contains(stdout, `"title": "Hello"`) {
+		t.Fatalf("stdout = %q, want formatted issue response", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+}
+
+func TestIssueCreateSendsJSONBodyAndAuthHeader(t *testing.T) {
+	const wantBody = `{"title":"Hello"}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		if r.URL.Path != "/api/v1/repos/owner/repo/issues" {
+			t.Errorf("path = %s, want /api/v1/repos/owner/repo/issues", r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "token secret-token" {
+			t.Errorf("Authorization = %q, want token secret-token", got)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		if string(body) != wantBody {
+			t.Errorf("body = %q, want %q", string(body), wantBody)
+		}
+		fmt.Fprint(w, `{"title":"Hello"}`)
+	}))
+	defer server.Close()
+	writeConfig(t, server.URL, "secret-token")
+
+	exitCode, stdout, stderr := runCLI(t, []string{"issue", "create", "owner", "repo", "--body-json", wantBody})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if !strings.Contains(stdout, `"title": "Hello"`) {
+		t.Fatalf("stdout = %q, want formatted issue response", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+}
+
 func TestUnknownResourceCommandPrintsHelpfulError(t *testing.T) {
 	writeConfig(t, "https://forgejo.invalid", "secret-token")
 
@@ -315,6 +398,9 @@ func TestUnknownResourceCommandPrintsHelpfulError(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "unknown command") {
 		t.Fatalf("stderr = %q, want unknown command", stderr)
+	}
+	if !strings.Contains(stderr, "Usage: forgejo repo <action>") || !strings.Contains(stderr, "get") {
+		t.Fatalf("stderr = %q, want resource usage with actions", stderr)
 	}
 }
 
