@@ -1,0 +1,50 @@
+{
+  "swagger": "2.0",
+  "basePath": "/api/v1",
+  "paths": {
+    "/user": {
+      "get": {
+        "tags": ["user"],
+        "operationId": "userGetCurrent",
+        "parameters": []
+      }
+    },
+    "/repos/{owner}/{repo}": {
+      "get": {
+        "tags": ["repository"],
+        "operationId": "repoGet",
+        "parameters": [
+          {"name": "owner", "in": "path", "required": true, "type": "string"},
+          {"name": "repo", "in": "path", "required": true, "type": "string"}
+        ]
+      }
+    },
+    "/repos/{owner}/{repo}/issues": {
+      "get": {
+        "tags": ["issue"],
+        "operationId": "issueListIssues",
+        "parameters": [
+          {"name": "owner", "in": "path", "required": true, "type": "string"},
+          {"name": "repo", "in": "path", "required": true, "type": "string"},
+          {"name": "state", "in": "query", "required": false, "type": "string"}
+        ]
+      },
+      "post": {
+        "tags": ["issue"],
+        "operationId": "issueCreateIssue",
+        "parameters": [
+          {"name": "owner", "in": "path", "required": true, "type": "string"},
+          {"name": "repo", "in": "path", "required": true, "type": "string"},
+          {"name": "body", "in": "body", "required": true, "schema": {"type": "object"}}
+        ]
+      }
+    },
+    "/admin/cron": {
+      "get": {
+        "tags": ["admin"],
+        "operationId": "adminCronList",
+        "parameters": []
+      }
+    }
+  }
+}
