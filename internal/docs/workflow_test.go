@@ -11,6 +11,8 @@ func TestWorkflowFilesDocumentCIAndReleaseAutomation(t *testing.T) {
 	release := readWorkflow(t, "../../.github/workflows/release.yml")
 
 	for _, want := range []string{
+		"permissions:",
+		"contents: read",
 		"go test ./...",
 		"go vet ./...",
 		"go build ./cmd/forgejo",
@@ -28,12 +30,22 @@ func TestWorkflowFilesDocumentCIAndReleaseAutomation(t *testing.T) {
 		"goos: linux",
 		"goos: darwin",
 		"goos: windows",
-		"softprops/action-gh-release",
+		"mkdir -p \"dist/$name\"",
+		"actions/upload-artifact",
+		"actions/download-artifact",
+		"softprops/action-gh-release@v2",
 		"checksums",
 	} {
 		if !strings.Contains(release, want) {
 			t.Errorf("Release workflow should contain %q", want)
 		}
+	}
+
+	if count := strings.Count(release, "softprops/action-gh-release@v2"); count != 1 {
+		t.Errorf("Release workflow should publish through softprops/action-gh-release@v2 exactly once, got %d", count)
+	}
+	if !strings.Contains(release, "publish:") || !strings.Contains(release, "needs: build") {
+		t.Error("Release workflow should have a single publish job that needs the matrix build job")
 	}
 }
 
