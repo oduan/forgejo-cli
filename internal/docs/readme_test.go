@@ -7,6 +7,70 @@ import (
 	"testing"
 )
 
+func TestSkillFileDocumentsGenericForgejoCLIUsage(t *testing.T) {
+	contentBytes, err := os.ReadFile("../../skills/forgejo-cli/SKILL.md")
+	if err != nil {
+		t.Fatalf("skills/forgejo-cli/SKILL.md should exist and be readable: %v", err)
+	}
+	content := string(contentBytes)
+
+	if !strings.HasPrefix(content, "---\n") {
+		t.Fatal("SKILL.md should start with YAML frontmatter")
+	}
+
+	frontmatterEnd := strings.Index(content[len("---\n"):], "\n---")
+	if frontmatterEnd == -1 {
+		t.Fatal("SKILL.md should close YAML frontmatter")
+	}
+	frontmatter := content[len("---\n") : len("---\n")+frontmatterEnd]
+	body := content[len("---\n")+frontmatterEnd+len("\n---"):]
+
+	if !regexp.MustCompile(`(?m)^name:\s*\S+`).MatchString(frontmatter) {
+		t.Error("frontmatter should include name")
+	}
+	descriptionPattern := regexp.MustCompile(`(?m)^description:\s*(.+)$`)
+	descriptionMatch := descriptionPattern.FindStringSubmatch(frontmatter)
+	if descriptionMatch == nil {
+		t.Fatal("frontmatter should include description")
+	}
+	if !strings.HasPrefix(descriptionMatch[1], "Use when") {
+		t.Errorf("description should start with Use when, got %q", descriptionMatch[1])
+	}
+
+	requiredBodySubstrings := []string{
+		"forgejo config get-url",
+		"forgejo config get-token",
+		"forgejo issue",
+		"forgejo repo",
+		"forgejo user",
+		"forgejo notification",
+		"forgejo org",
+		"forgejo package",
+	}
+	for _, want := range requiredBodySubstrings {
+		if !strings.Contains(body, want) {
+			t.Errorf("SKILL.md body should mention %q", want)
+		}
+	}
+
+	if !regexp.MustCompile(`(?is)(do not|never)\s+[^\n]*(reveal|expose)\s+[^\n]*tokens?`).MatchString(body) {
+		t.Error("SKILL.md should warn not to reveal tokens")
+	}
+
+	forbiddenSubstrings := []string{
+		"swagger.v1.json",
+		"forgejo config set-url http://",
+		"forgejo config set-url https://",
+		"forgejo config set-url localhost",
+		"forgejo config set-url 127.0.0.1",
+	}
+	for _, forbidden := range forbiddenSubstrings {
+		if strings.Contains(content, forbidden) {
+			t.Errorf("SKILL.md should not contain concrete Forgejo service address examples matching %q", forbidden)
+		}
+	}
+}
+
 func TestREADMEContainsHumanAndAgentUsage(t *testing.T) {
 	contentBytes, err := os.ReadFile("../../README.md")
 	if err != nil {

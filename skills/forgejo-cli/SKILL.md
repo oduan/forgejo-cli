@@ -1,0 +1,73 @@
+---
+name: forgejo-cli
+description: Use when an agent needs to read or manage Forgejo users, repositories, issues, notifications, organizations, or packages through the local forgejo CLI
+---
+
+# Forgejo CLI
+
+Use the local `forgejo` command to access Forgejo. Do not hardcode service addresses. Do not reveal access tokens.
+
+## Before API access
+
+1. Check that the CLI is installed:
+
+   ```bash
+   forgejo --help
+   ```
+
+2. Check that a service URL is configured:
+
+   ```bash
+   forgejo config get-url
+   ```
+
+3. Check whether a token is configured only when needed:
+
+   ```bash
+   forgejo config get-token
+   ```
+
+   Treat the token as secret. Do not paste it into chat, logs, files, or summaries.
+
+## Common commands
+
+```bash
+forgejo user current
+forgejo repo get <owner> <repo>
+forgejo issue list <owner> <repo> --query state=open
+forgejo notification list
+forgejo org list
+forgejo package list <owner>
+```
+
+## Request options
+
+Use repeated query flags for query parameters:
+
+```bash
+forgejo issue list <owner> <repo> --query state=open --query page=1
+```
+
+Use JSON files for request bodies:
+
+```bash
+forgejo issue create <owner> <repo> --body @issue.json
+```
+
+Use inline JSON only for small, non-secret payloads:
+
+```bash
+forgejo issue create <owner> <repo> --body-json '{"title":"Example"}'
+```
+
+## Output handling
+
+The CLI prints JSON by default. Read the JSON, summarize the relevant fields for the user, and keep raw output available when the user asks for exact data.
+
+## Safety rules
+
+- Never expose tokens.
+- Never invent a service URL.
+- Ask the user to run `forgejo config set-url <forgejo-base-url>` when no URL is configured.
+- Ask the user to run `forgejo config set-token <access-token>` when no token is configured.
+- Prefer resource commands over raw HTTP tools for Forgejo access.
