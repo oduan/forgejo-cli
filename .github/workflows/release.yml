@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            ext: tar.gz
+          - goos: linux
+            goarch: arm64
+            ext: tar.gz
+          - goos: darwin
+            goarch: amd64
+            ext: tar.gz
+          - goos: darwin
+            goarch: arm64
+            ext: tar.gz
+          - goos: windows
+            goarch: amd64
+            ext: zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p dist
+          name="forgejo-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}"
+          binary="forgejo"
+          if [ "${{ matrix.goos }}" = "windows" ]; then binary="forgejo.exe"; fi
+          go build -trimpath -ldflags "-s -w" -o "dist/$name/$binary" ./cmd/forgejo
+          if [ "${{ matrix.ext }}" = "zip" ]; then
+            (cd dist && zip -r "$name.zip" "$name")
+          else
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+          fi
+      - name: Checksums
+        run: |
+          cd dist
+          shopt -s nullglob
+          sha256sum *.tar.gz *.zip > "checksums-${{ matrix.goos }}-${{ matrix.goarch }}.txt"
+      - name: Upload artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums-*.txt
