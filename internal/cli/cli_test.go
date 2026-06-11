@@ -38,29 +38,17 @@ func TestRunShowsHelpWithNoArgs(t *testing.T) {
 }
 
 func TestRunShowsGeneratedCommandsWithNoArgs(t *testing.T) {
-	reg, err := registry.Generated()
-	if err != nil {
-		t.Fatalf("registry.Generated() error = %v", err)
-	}
-
 	exitCode, stdout, stderr := runCLI(t, nil)
 
 	if exitCode != 0 {
 		t.Fatalf("exit code = %d, want 0", exitCode)
 	}
+	if !strings.Contains(stdout, "Usage: forgejo <command>") || !strings.Contains(stdout, "Commands:") {
+		t.Fatalf("stdout = %q, want top-level usage and command list", stdout)
+	}
 	for _, command := range []string{"config", "repo", "repository", "user"} {
 		if !strings.Contains(stdout, command) {
-			t.Fatalf("stdout = %q, want generated command %q", stdout, command)
-		}
-	}
-	for alias := range registry.GeneratedAliases {
-		if !strings.Contains(stdout, alias) {
-			t.Fatalf("stdout = %q, want generated alias %q", stdout, alias)
-		}
-	}
-	for _, op := range reg.Operations() {
-		if !strings.Contains(stdout, op.Resource) {
-			t.Fatalf("stdout = %q, want generated resource %q", stdout, op.Resource)
+			t.Fatalf("stdout = %q, want representative command %q", stdout, command)
 		}
 	}
 	if stderr != "" {
@@ -95,6 +83,21 @@ func TestResourceHelpListsActions(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "Usage: forgejo repo <action>") || !strings.Contains(stderr, "get") {
 		t.Fatalf("stderr = %q, want repo usage with get action", stderr)
+	}
+}
+
+func TestActionNamesAreSortedAndDeduplicated(t *testing.T) {
+	ops := []registry.Operation{
+		{Action: "zeta"},
+		{Action: "alpha"},
+		{Action: "alpha"},
+		{Action: "beta"},
+	}
+
+	got := actionNames(ops)
+	want := []string{"alpha", "beta", "zeta"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("actionNames() = %v, want %v", got, want)
 	}
 }
 

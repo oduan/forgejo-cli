@@ -125,13 +125,23 @@ func printResourceUsage(reg registry.Registry, resource string, stderr io.Writer
 		return false
 	}
 
-	names := make([]string, 0, len(actions))
-	for _, action := range actions {
-		names = append(names, action.Action)
-	}
 	fmt.Fprintf(stderr, "Usage: forgejo %s <action>\n", resource)
-	fmt.Fprintf(stderr, "Actions: %s\n", strings.Join(names, ", "))
+	fmt.Fprintf(stderr, "Actions: %s\n", strings.Join(actionNames(actions), ", "))
 	return true
+}
+
+func actionNames(actions []registry.Operation) []string {
+	seen := make(map[string]bool, len(actions))
+	for _, action := range actions {
+		seen[action.Action] = true
+	}
+
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func runConfig(args []string, opts Options) int {
