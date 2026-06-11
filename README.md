@@ -22,7 +22,7 @@ Prebuilt release binaries are published from the GitHub releases page:
 
 https://github.com/oduan/forgejo-cli/releases
 
-Download the archive for your operating system and architecture, extract the `forgejo` binary, and place it on your `PATH`.
+Download the archive for your operating system and architecture. Before running downloaded binaries, verify the archive against the release checksum file, such as `checksums-*.txt`, from the same GitHub release. After integrity verification, extract the `forgejo` binary and place it on your `PATH`.
 
 ## Configure
 
@@ -124,7 +124,7 @@ FORGEJO_CLI_CONFIG=/tmp/forgejo-cli-config.json forgejo config set-url <forgejo-
 FORGEJO_CLI_CONFIG=/tmp/forgejo-cli-config.json forgejo config set-token <access-token>
 ```
 
-Keep examples placeholder-safe. Documentation should use `<forgejo-base-url>`, `<access-token>`, `<owner>`, and `<repo>` instead of concrete deployment details.
+Keep examples placeholder-safe. Documentation should use `<forgejo-base-url>`, `<access-token>`, `<owner>`, and `<repo>` instead of concrete deployment details. Only document `forgejo config set-url` examples with `<forgejo-base-url>`; do not use schemes, hostnames, host:port values, local addresses, or service-specific domains in shared examples.
 
 ## Release process
 
