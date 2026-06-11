@@ -33,9 +33,8 @@ func Run(ctx context.Context, opts Options) int {
 	if stderr == nil {
 		stderr = io.Discard
 	}
-	if len(opts.Args) == 0 {
-		fmt.Fprintln(stdout, "Usage: forgejo <command>")
-		fmt.Fprintf(stdout, "Commands: %s\n", strings.Join(commandNames(), ", "))
+	if len(opts.Args) == 0 || opts.Args[0] == "--help" || opts.Args[0] == "-h" {
+		printRootUsage(stdout)
 		return 0
 	}
 	if opts.Args[0] == "config" {
@@ -81,6 +80,11 @@ func Run(ctx context.Context, opts Options) int {
 		return 1
 	}
 	return 0
+}
+
+func printRootUsage(stdout io.Writer) {
+	fmt.Fprintln(stdout, "Usage: forgejo <command>")
+	fmt.Fprintf(stdout, "Commands: %s\n", strings.Join(commandNames(), ", "))
 }
 
 func commandNames() []string {
@@ -224,6 +228,18 @@ func runConfig(args []string, opts Options) int {
 		}
 		fmt.Fprintln(stdout, cfg.AccessToken)
 		return 0
+	case "token-status":
+		cfg, err := loadExistingOrEmpty(store)
+		if err != nil {
+			fmt.Fprintf(stderr, "load config: %v\n", err)
+			return 1
+		}
+		if cfg.AccessToken == "" {
+			fmt.Fprintln(stdout, "missing")
+			return 0
+		}
+		fmt.Fprintln(stdout, "configured")
+		return 0
 	case "unset-token":
 		cfg, err := loadExistingOrEmpty(store)
 		if err != nil {
@@ -246,7 +262,7 @@ func runConfig(args []string, opts Options) int {
 
 func printConfigUsage(stderr io.Writer) {
 	fmt.Fprintln(stderr, "Usage: forgejo config <command>")
-	fmt.Fprintln(stderr, "Commands: path, set-url, get-url, set-token, get-token, unset-token")
+	fmt.Fprintln(stderr, "Commands: path, set-url, get-url, set-token, get-token, token-status, unset-token")
 }
 
 func loadExistingOrEmpty(store config.FileStore) (config.Config, error) {

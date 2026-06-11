@@ -56,6 +56,24 @@ func TestRunShowsGeneratedCommandsWithNoArgs(t *testing.T) {
 	}
 }
 
+func TestRunShowsHelpWithHelpFlags(t *testing.T) {
+	for _, flag := range []string{"--help", "-h"} {
+		t.Run(flag, func(t *testing.T) {
+			exitCode, stdout, stderr := runCLI(t, []string{flag})
+
+			if exitCode != 0 {
+				t.Fatalf("exit code = %d, want 0", exitCode)
+			}
+			if !strings.Contains(stdout, "Usage: forgejo <command>") || !strings.Contains(stdout, "Commands:") {
+				t.Fatalf("stdout = %q, want root usage", stdout)
+			}
+			if stderr != "" {
+				t.Fatalf("stderr = %q, want empty", stderr)
+			}
+		})
+	}
+}
+
 func TestConfigHelpListsSubcommands(t *testing.T) {
 	exitCode, stdout, stderr := runCLI(t, []string{"config"})
 
@@ -65,7 +83,7 @@ func TestConfigHelpListsSubcommands(t *testing.T) {
 	if stdout != "" {
 		t.Fatalf("stdout = %q, want empty", stdout)
 	}
-	for _, command := range []string{"path", "set-url", "get-url", "set-token", "get-token", "unset-token"} {
+	for _, command := range []string{"path", "set-url", "get-url", "set-token", "get-token", "token-status", "unset-token"} {
 		if !strings.Contains(stderr, command) {
 			t.Fatalf("stderr = %q, want config subcommand %q", stderr, command)
 		}
@@ -142,6 +160,45 @@ func TestConfigSetAndGetURL(t *testing.T) {
 	}
 	if stderr != "" {
 		t.Fatalf("get-url stderr = %q, want empty", stderr)
+	}
+}
+
+func TestConfigTokenStatusReportsMissingAndConfiguredWithoutLeakingToken(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("FORGEJO_CLI_CONFIG", configPath)
+	const token = "secret-token"
+
+	exitCode, stdout, stderr := runCLI(t, []string{"config", "token-status"})
+	if exitCode != 0 {
+		t.Fatalf("token-status missing exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if strings.TrimSpace(stdout) != "missing" {
+		t.Fatalf("token-status missing stdout = %q, want missing", stdout)
+	}
+	if strings.Contains(stdout, token) || strings.Contains(stderr, token) {
+		t.Fatalf("token-status missing output must not leak token: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if stderr != "" {
+		t.Fatalf("token-status missing stderr = %q, want empty", stderr)
+	}
+
+	exitCode, stdout, stderr = runCLI(t, []string{"config", "set-token", token})
+	if exitCode != 0 {
+		t.Fatalf("set-token exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+
+	exitCode, stdout, stderr = runCLI(t, []string{"config", "token-status"})
+	if exitCode != 0 {
+		t.Fatalf("token-status configured exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if strings.TrimSpace(stdout) != "configured" {
+		t.Fatalf("token-status configured stdout = %q, want configured", stdout)
+	}
+	if strings.Contains(stdout, token) || strings.Contains(stderr, token) {
+		t.Fatalf("token-status configured output must not leak token: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if stderr != "" {
+		t.Fatalf("token-status configured stderr = %q, want empty", stderr)
 	}
 }
 

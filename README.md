@@ -38,9 +38,12 @@ Useful configuration commands:
 ```bash
 forgejo config path
 forgejo config get-url
+forgejo config token-status
 forgejo config get-token
 forgejo config unset-token
 ```
+
+Use `forgejo config token-status` for automation and agent checks; it prints only `configured` or `missing` and never reveals the token. `forgejo config get-token` is for a human's explicit secret reveal only.
 
 By default, configuration is stored in the current user's config directory under `forgejo-cli/config.json`. Set `FORGEJO_CLI_CONFIG` to use a different config file path for tests, automation, or isolated agent runs.
 

@@ -24,10 +24,10 @@ Use the local `forgejo` command to access Forgejo. Do not hardcode service addre
 3. Check whether a token is configured only when needed:
 
    ```bash
-   forgejo config get-token
+   forgejo config token-status
    ```
 
-   Treat the token as secret. Do not paste it into chat, logs, files, or summaries.
+   The command prints only `configured` or `missing`. Treat tokens as secret. Do not paste them into chat, logs, files, or summaries.
 
 ## Common commands
 

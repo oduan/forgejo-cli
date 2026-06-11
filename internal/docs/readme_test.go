@@ -39,7 +39,7 @@ func TestSkillFileDocumentsGenericForgejoCLIUsage(t *testing.T) {
 
 	requiredBodySubstrings := []string{
 		"forgejo config get-url",
-		"forgejo config get-token",
+		"forgejo config token-status",
 		"forgejo issue",
 		"forgejo repo",
 		"forgejo user",
@@ -69,6 +69,9 @@ func TestSkillFileDocumentsGenericForgejoCLIUsage(t *testing.T) {
 			t.Errorf("SKILL.md should not contain concrete Forgejo service address examples matching %q", forbidden)
 		}
 	}
+	if strings.Contains(body, "forgejo config get-token") {
+		t.Error("SKILL.md should not recommend forgejo config get-token for agent token checks; use token-status instead")
+	}
 }
 
 func TestREADMEContainsHumanAndAgentUsage(t *testing.T) {
@@ -82,6 +85,7 @@ func TestREADMEContainsHumanAndAgentUsage(t *testing.T) {
 		"github.com/oduan/forgejo-cli",
 		"forgejo config set-url <forgejo-base-url>",
 		"forgejo config set-token <access-token>",
+		"forgejo config token-status",
 		"checksums-*.txt",
 		"Only document `forgejo config set-url` examples with `<forgejo-base-url>`",
 		"skills/forgejo-cli",
