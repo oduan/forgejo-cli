@@ -59,6 +59,31 @@ func TestGenerateCapturesBasePathAliasesParamsBodyAndResponseFields(t *testing.T
 	}
 }
 
+func TestGenerateCapturesResponseFieldsFromAnySuccessCodeAndAllOf(t *testing.T) {
+	input := `{
+		"swagger":"2.0",
+		"basePath":"/api/v1",
+		"paths":{
+			"/user":{"get":{
+				"tags":["user"],
+				"operationId":"userGetCurrent",
+				"responses":{"202":{"description":"accepted","schema":{"allOf":[{"$ref":"#/definitions/BaseUser"},{"$ref":"#/definitions/UserDetails"}]}}}
+			}}
+		},
+		"definitions":{
+			"BaseUser":{"type":"object","properties":{"id":{"type":"integer"}}},
+			"UserDetails":{"type":"object","properties":{"login":{"type":"string"}}}
+		}
+	}`
+
+	generated, err := Generate(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("Generate returned error: %v", err)
+	}
+	op := expectOperation(t, generated, "user", "current", "userGetCurrent")
+	assertStrings(t, op.ResponseFields, []string{"id", "login"})
+}
+
 func TestGenerateRejectsActionCollisions(t *testing.T) {
 	input := `{
 		"swagger":"2.0",

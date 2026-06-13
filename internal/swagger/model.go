@@ -41,5 +41,6 @@ type Schema struct {
 	Ref        string            `json:"$ref"`
 	Type       string            `json:"type"`
 	Items      *Schema           `json:"items"`
+	AllOf      []Schema          `json:"allOf"`
 	Properties map[string]Schema `json:"properties"`
 }

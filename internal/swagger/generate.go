@@ -174,12 +174,18 @@ func responseFields(operationResponses map[string]Response, globalResponses map[
 	if len(operationResponses) == 0 {
 		return nil
 	}
-	for _, code := range []string{"200", "201"} {
-		response, ok := operationResponses[code]
-		if !ok {
-			continue
+	codes := make([]string, 0, len(operationResponses))
+	for code := range operationResponses {
+		if strings.HasPrefix(code, "2") {
+			codes = append(codes, code)
 		}
-		return responseSchemaFields(response, globalResponses, definitions)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		fields := responseSchemaFields(operationResponses[code], globalResponses, definitions)
+		if len(fields) > 0 {
+			return fields
+		}
 	}
 	return nil
 }
@@ -211,11 +217,20 @@ func schemaFields(schema *Schema, definitions map[string]Schema) []string {
 	if schema.Type == "array" && schema.Items != nil {
 		return schemaFields(schema.Items, definitions)
 	}
-	if len(schema.Properties) == 0 {
+	seen := make(map[string]bool)
+	for _, part := range schema.AllOf {
+		for _, field := range schemaFields(&part, definitions) {
+			seen[field] = true
+		}
+	}
+	for field := range schema.Properties {
+		seen[field] = true
+	}
+	if len(seen) == 0 {
 		return nil
 	}
-	fields := make([]string, 0, len(schema.Properties))
-	for field := range schema.Properties {
+	fields := make([]string, 0, len(seen))
+	for field := range seen {
 		fields = append(fields, field)
 	}
 	sort.Strings(fields)
