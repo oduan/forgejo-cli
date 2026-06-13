@@ -33,6 +33,38 @@ func TestParseInvocationRejectsInvalidQuery(t *testing.T) {
 	}
 }
 
+func TestParseInvocationParsesFields(t *testing.T) {
+	got, err := ParseInvocation([]string{"owner", "repo", "--fields", "title,number,state"}, strings.NewReader(""))
+	if err != nil {
+		t.Fatalf("ParseInvocation() error = %v", err)
+	}
+	if !equalStrings(got.PathArgs, []string{"owner", "repo"}) {
+		t.Fatalf("PathArgs = %#v, want owner/repo", got.PathArgs)
+	}
+	if !equalStrings(got.Fields, []string{"title", "number", "state"}) {
+		t.Fatalf("Fields = %#v, want title/number/state", got.Fields)
+	}
+}
+
+func TestParseInvocationRejectsInvalidFields(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{name: "missing value", args: []string{"--fields"}},
+		{name: "empty field", args: []string{"--fields", "title,,state"}},
+		{name: "duplicate field", args: []string{"--fields", "title,title"}},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := ParseInvocation(tt.args, strings.NewReader(""))
+			if err == nil {
+				t.Fatal("ParseInvocation() error = nil, want error")
+			}
+		})
+	}
+}
+
 func TestParseInvocationReadsInlineBody(t *testing.T) {
 	got, err := ParseInvocation([]string{"--body-json", `{"title":"hello"}`}, strings.NewReader(""))
 	if err != nil {

@@ -24,7 +24,7 @@ func TestGenerateIncludesOnlySelectedTags(t *testing.T) {
 	}
 }
 
-func TestGenerateCapturesBasePathAliasesParamsAndBody(t *testing.T) {
+func TestGenerateCapturesBasePathAliasesParamsBodyAndResponseFields(t *testing.T) {
 	generated := generateFromFixture(t)
 
 	if generated.APIBasePath != "/api/v1" {
@@ -39,15 +39,21 @@ func TestGenerateCapturesBasePathAliasesParamsAndBody(t *testing.T) {
 
 	repoGet := expectOperation(t, generated, "repository", "get", "repoGet")
 	assertStrings(t, repoGet.PathParams, []string{"owner", "repo"})
+	assertStrings(t, repoGet.ResponseFields, []string{"description", "full_name", "name"})
+
+	userCurrent := expectOperation(t, generated, "user", "current", "userGetCurrent")
+	assertStrings(t, userCurrent.ResponseFields, []string{"full_name", "id", "login"})
 
 	issueList := expectOperation(t, generated, "issue", "list", "issueListIssues")
 	assertStrings(t, issueList.PathParams, []string{"owner", "repo"})
 	assertStrings(t, issueList.QueryParams, []string{"state"})
+	assertStrings(t, issueList.ResponseFields, []string{"body", "id", "number", "state", "title", "updated_at"})
 	if issueList.HasBody {
 		t.Fatalf("issue list HasBody = true, want false")
 	}
 
 	issueCreate := expectOperation(t, generated, "issue", "create", "issueCreateIssue")
+	assertStrings(t, issueCreate.ResponseFields, []string{"body", "id", "number", "state", "title", "updated_at"})
 	if !issueCreate.HasBody {
 		t.Fatalf("issue create HasBody = false, want true")
 	}
@@ -86,6 +92,7 @@ func TestRenderGoEmitsGeneratedRegistry(t *testing.T) {
 		"var GeneratedOperations = []Operation{",
 		"OperationID: \"userGetCurrent\"",
 		"OperationID: \"repoGet\"",
+		"ResponseFields: []string{\"full_name\", \"id\", \"login\"}",
 		"var GeneratedAliases = map[string]string{",
 		"func Generated() (Registry, error)",
 	} {

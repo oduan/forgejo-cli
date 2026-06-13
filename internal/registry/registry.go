@@ -6,14 +6,15 @@ import (
 )
 
 type Operation struct {
-	Resource    string
-	Action      string
-	Method      string
-	Path        string
-	OperationID string
-	PathParams  []string
-	QueryParams []string
-	HasBody     bool
+	Resource       string
+	Action         string
+	Method         string
+	Path           string
+	OperationID    string
+	PathParams     []string
+	QueryParams    []string
+	ResponseFields []string
+	HasBody        bool
 }
 
 type Registry struct {
@@ -93,6 +94,7 @@ func (r Registry) Operations() []Operation {
 func cloneOperation(op Operation) Operation {
 	op.PathParams = append([]string(nil), op.PathParams...)
 	op.QueryParams = append([]string(nil), op.QueryParams...)
+	op.ResponseFields = append([]string(nil), op.ResponseFields...)
 	return op
 }
 

@@ -22,6 +22,16 @@ func TestGeneratedRegistryMatchesSelectedForgejoOperations(t *testing.T) {
 		t.Fatalf("org alias canonicalized to %q, want organization", got)
 	}
 
+	issueList, ok := generated.Lookup("issue", "list")
+	if !ok {
+		t.Fatal("Lookup(\"issue\", \"list\") ok = false, want true")
+	}
+	for _, field := range []string{"title", "body", "number", "state"} {
+		if !containsString(issueList.ResponseFields, field) {
+			t.Fatalf("issue list ResponseFields = %v, want %q", issueList.ResponseFields, field)
+		}
+	}
+
 	for _, tc := range []struct {
 		resource string
 		action   string
@@ -40,6 +50,15 @@ func TestGeneratedRegistryMatchesSelectedForgejoOperations(t *testing.T) {
 			}
 		})
 	}
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestGeneratedOperationsAreCompleteAndLimitedToSelectedResources(t *testing.T) {

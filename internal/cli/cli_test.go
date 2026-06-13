@@ -104,6 +104,36 @@ func TestResourceHelpListsActions(t *testing.T) {
 	}
 }
 
+func TestFieldsHelpForIssueListDoesNotRequireConfigOrPathArgs(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "missing.json")
+	t.Setenv(config.EnvConfigPath, configPath)
+
+	exitCode, stdout, stderr := runCLI(t, []string{"issue", "list", "--fields-help"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+	for _, want := range []string{
+		"Operation: issue list",
+		"Method: GET",
+		"Path: /repos/{owner}/{repo}/issues",
+		"Path params: owner, repo",
+		"Query params:",
+		"page",
+		"limit",
+		"Response fields:",
+		"title",
+		"--fields title",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("stdout = %q, want %q", stdout, want)
+		}
+	}
+}
+
 func TestActionNamesAreSortedAndDeduplicated(t *testing.T) {
 	ops := []registry.Operation{
 		{Action: "zeta"},
@@ -402,6 +432,42 @@ func TestIssueListSendsQueryToConfiguredServer(t *testing.T) {
 	}
 	if !strings.Contains(stdout, `"title": "Hello"`) {
 		t.Fatalf("stdout = %q, want formatted issue response", stdout)
+	}
+	if stderr != "" {
+		t.Fatalf("stderr = %q, want empty", stderr)
+	}
+}
+
+func TestIssueListWithPaginationAndFieldsFiltersOutput(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
+		if r.URL.Path != "/api/v1/repos/owner/repo/issues" {
+			t.Errorf("path = %s, want /api/v1/repos/owner/repo/issues", r.URL.Path)
+		}
+		if got := r.URL.Query().Get("page"); got != "1" {
+			t.Errorf("page query = %q, want 1", got)
+		}
+		if got := r.URL.Query().Get("limit"); got != "50" {
+			t.Errorf("limit query = %q, want 50", got)
+		}
+		fmt.Fprint(w, `[{"title":"Only title","number":1,"body":"long body"}]`)
+	}))
+	defer server.Close()
+	writeConfig(t, server.URL, "secret-token")
+
+	exitCode, stdout, stderr := runCLI(t, []string{"issue", "list", "owner", "repo", "--query", "page=1", "--query", "limit=50", "--fields", "title"})
+
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	want := "[\n  {\n    \"title\": \"Only title\"\n  }\n]\n"
+	if stdout != want {
+		t.Fatalf("stdout = %q, want %q", stdout, want)
+	}
+	if strings.Contains(stdout, "body") || strings.Contains(stdout, "number") {
+		t.Fatalf("stdout = %q, should omit unrequested fields", stdout)
 	}
 	if stderr != "" {
 		t.Fatalf("stderr = %q, want empty", stderr)

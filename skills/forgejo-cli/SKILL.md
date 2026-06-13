@@ -42,11 +42,28 @@ forgejo package list <owner>
 
 ## Request options
 
-Use repeated query flags for query parameters:
+Use repeated query flags for query parameters. For list/search commands that can return many items, always request explicit pages:
 
 ```bash
-forgejo issue list <owner> <repo> --query state=open --query page=1
+forgejo issue list <owner> <repo> --query state=open --query page=1 --query limit=50
 ```
+
+Do not assume the first page contains all results. If the user asks for all matching items, request page 1, page 2, and so on until a page returns fewer items than `limit` or the API indicates there are no more results.
+
+Before fetching large lists, decide which fields are needed. If you do not know the response fields, inspect them without making an API request:
+
+```bash
+forgejo issue list --fields-help
+```
+
+Use `--fields` to fetch only the fields needed for the current task:
+
+```bash
+forgejo issue list <owner> <repo> --query page=1 --query limit=50 --fields title
+forgejo issue list <owner> <repo> --query page=1 --query limit=50 --fields number,title,state,updated_at
+```
+
+Do not fetch `body` in issue lists unless the user explicitly needs issue bodies or the current task requires them. Fetch issue detail only when you have identified a specific issue that needs body text, comments, or full metadata.
 
 Use JSON files for request bodies:
 

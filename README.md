@@ -79,14 +79,42 @@ The CLI supports generic request options that map to API path parameters, query 
 - `--body @file.json` reads the request body from a file.
 - `--body -` reads the request body from standard input.
 - `--body-json '{"key":"value"}'` sends an inline JSON body.
+- `--fields title,number` filters JSON output to only the fields needed by the current task.
+- `--fields-help` shows response fields available for a resource action without making an API request.
 
 Examples:
 
 ```bash
-forgejo issue list <owner> <repo> --query state=open --query limit=20
+forgejo issue list <owner> <repo> --query state=open --query page=1 --query limit=50
+forgejo issue list <owner> <repo> --query page=1 --query limit=50 --fields title
+forgejo issue list --fields-help
 forgejo issue create <owner> <repo> --body @issue.json
 printf '{"title":"Example"}' | forgejo issue create <owner> <repo> --body -
 ```
+
+## Pagination and minimal output
+
+List and search commands can return many items. Request pages explicitly with `--query page=1 --query limit=50`, then increment `page` until the API returns fewer items than the requested `limit` or otherwise indicates there are no more results.
+
+Use `--fields-help` before choosing fields when you are not sure what a command returns:
+
+```bash
+forgejo issue list --fields-help
+```
+
+When exploring large lists, request only the fields needed. For example, get only issue titles with:
+
+```bash
+forgejo issue list <owner> <repo> --query page=1 --query limit=50 --fields title
+```
+
+For triage, prefer a compact list such as:
+
+```bash
+forgejo issue list <owner> <repo> --query page=1 --query limit=50 --fields number,title,state,updated_at
+```
+
+Do not fetch issue bodies in list commands unless the body is required for the current task. If a specific issue needs body text, comments, or full metadata, fetch the specific issue detail after identifying it from a paginated minimal list.
 
 ## For AI agents: install the forgejo-cli skill
 

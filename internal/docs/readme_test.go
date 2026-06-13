@@ -46,6 +46,13 @@ func TestSkillFileDocumentsGenericForgejoCLIUsage(t *testing.T) {
 		"forgejo notification",
 		"forgejo org",
 		"forgejo package",
+		"--query page=1",
+		"--query limit=50",
+		"--fields",
+		"--fields-help",
+		"only the fields needed",
+		"Do not fetch `body` in issue lists",
+		"Fetch issue detail only when",
 	}
 	for _, want := range requiredBodySubstrings {
 		if !strings.Contains(body, want) {
@@ -94,6 +101,13 @@ func TestREADMEContainsHumanAndAgentUsage(t *testing.T) {
 		"Codex",
 		"OpenClaw",
 		"Craft Agent",
+		"--query page=1",
+		"--query limit=50",
+		"--fields title",
+		"--fields-help",
+		"only the fields needed",
+		"Do not fetch issue bodies in list commands",
+		"fetch the specific issue detail",
 	}
 	for _, want := range required {
 		if !strings.Contains(content, want) {

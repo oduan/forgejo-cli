@@ -6,7 +6,13 @@
       "get": {
         "tags": ["user"],
         "operationId": "userGetCurrent",
-        "parameters": []
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "current user",
+            "schema": {"$ref": "#/definitions/User"}
+          }
+        }
       }
     },
     "/repos/{owner}/{repo}": {
@@ -16,7 +22,20 @@
         "parameters": [
           {"name": "owner", "in": "path", "required": true, "type": "string"},
           {"name": "repo", "in": "path", "required": true, "type": "string"}
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "repository",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "full_name": {"type": "string"},
+                "description": {"type": "string"}
+              }
+            }
+          }
+        }
       }
     },
     "/repos/{owner}/{repo}/issues": {
@@ -27,7 +46,10 @@
           {"name": "owner", "in": "path", "required": true, "type": "string"},
           {"name": "repo", "in": "path", "required": true, "type": "string"},
           {"name": "state", "in": "query", "required": false, "type": "string"}
-        ]
+        ],
+        "responses": {
+          "200": {"$ref": "#/responses/IssueList"}
+        }
       },
       "post": {
         "tags": ["issue"],
@@ -36,7 +58,13 @@
           {"name": "owner", "in": "path", "required": true, "type": "string"},
           {"name": "repo", "in": "path", "required": true, "type": "string"},
           {"name": "body", "in": "body", "required": true, "schema": {"type": "object"}}
-        ]
+        ],
+        "responses": {
+          "201": {
+            "description": "created issue",
+            "schema": {"$ref": "#/definitions/Issue"}
+          }
+        }
       }
     },
     "/admin/cron": {
@@ -44,6 +72,36 @@
         "tags": ["admin"],
         "operationId": "adminCronList",
         "parameters": []
+      }
+    }
+  },
+  "responses": {
+    "IssueList": {
+      "description": "issue list",
+      "schema": {
+        "type": "array",
+        "items": {"$ref": "#/definitions/Issue"}
+      }
+    }
+  },
+  "definitions": {
+    "Issue": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer"},
+        "number": {"type": "integer"},
+        "title": {"type": "string"},
+        "body": {"type": "string"},
+        "state": {"type": "string"},
+        "updated_at": {"type": "string"}
+      }
+    },
+    "User": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer"},
+        "login": {"type": "string"},
+        "full_name": {"type": "string"}
       }
     }
   }

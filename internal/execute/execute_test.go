@@ -75,6 +75,40 @@ func TestRunnerExecutesOperationWithToken(t *testing.T) {
 	}
 }
 
+func TestRunnerFiltersResponseFields(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `[{"title":"First","number":1,"body":"ignore"},{"title":"Second","number":2,"body":"ignore"}]`)
+	}))
+	defer server.Close()
+
+	var stdout bytes.Buffer
+	runner := Runner{
+		Registry: testRegistry(t, []registry.Operation{{
+			Resource:   "issue",
+			Action:     "list",
+			Method:     http.MethodGet,
+			Path:       "/repos/{owner}/{repo}/issues",
+			PathParams: []string{"owner", "repo"},
+		}}),
+		APIBasePath: "/api/v1",
+		Store: fakeStore{cfg: config.Config{
+			BaseURL:     server.URL,
+			AccessToken: "secret-token",
+		}},
+		HTTPClient: httpclient.Client{Doer: server.Client()},
+		Stdout:     &stdout,
+	}
+
+	if err := runner.Run(context.Background(), "issue", "list", []string{"owner", "repo", "--fields", "title"}); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	want := "[\n  {\n    \"title\": \"First\"\n  },\n  {\n    \"title\": \"Second\"\n  }\n]\n"
+	if stdout.String() != want {
+		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+	}
+}
+
 func TestRunnerRequiresBaseURL(t *testing.T) {
 	runner := Runner{
 		Registry: testRegistry(t, []registry.Operation{{Resource: "user", Action: "current", Method: http.MethodGet, Path: "/user"}}),

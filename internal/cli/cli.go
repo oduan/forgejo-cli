@@ -46,6 +46,23 @@ func Run(ctx context.Context, opts Options) int {
 		return runResourceHelp(opts.Args[0], stderr)
 	}
 
+	reg, err := registry.Generated()
+	if err != nil {
+		fmt.Fprintf(stderr, "registry: %v\n", err)
+		return 1
+	}
+
+	op, ok := reg.Lookup(opts.Args[0], opts.Args[1])
+	if !ok {
+		fmt.Fprintf(stderr, "unknown command: forgejo %s %s\n", opts.Args[0], opts.Args[1])
+		printResourceUsage(reg, opts.Args[0], stderr)
+		return 1
+	}
+	if hasArg(opts.Args[2:], "--fields-help") {
+		printFieldsHelp(op, opts.Args[0], opts.Args[1], stdout)
+		return 0
+	}
+
 	getenv := opts.Env
 	if getenv == nil {
 		getenv = os.Getenv
@@ -53,17 +70,6 @@ func Run(ctx context.Context, opts Options) int {
 	path, err := config.Path(getenv)
 	if err != nil {
 		fmt.Fprintf(stderr, "config path: %v\n", err)
-		return 1
-	}
-	reg, err := registry.Generated()
-	if err != nil {
-		fmt.Fprintf(stderr, "registry: %v\n", err)
-		return 1
-	}
-
-	if _, ok := reg.Lookup(opts.Args[0], opts.Args[1]); !ok {
-		fmt.Fprintf(stderr, "unknown command: forgejo %s %s\n", opts.Args[0], opts.Args[1])
-		printResourceUsage(reg, opts.Args[0], stderr)
 		return 1
 	}
 
@@ -132,6 +138,52 @@ func printResourceUsage(reg registry.Registry, resource string, stderr io.Writer
 	fmt.Fprintf(stderr, "Usage: forgejo %s <action>\n", resource)
 	fmt.Fprintf(stderr, "Actions: %s\n", strings.Join(actionNames(actions), ", "))
 	return true
+}
+
+func printFieldsHelp(op registry.Operation, resource, action string, stdout io.Writer) {
+	fmt.Fprintf(stdout, "Operation: %s %s\n", resource, action)
+	fmt.Fprintf(stdout, "Method: %s\n", op.Method)
+	fmt.Fprintf(stdout, "Path: %s\n", op.Path)
+	fmt.Fprintf(stdout, "Path params: %s\n", listOrNone(op.PathParams))
+	fmt.Fprintf(stdout, "Query params: %s\n", listOrNone(op.QueryParams))
+	if len(op.ResponseFields) == 0 {
+		fmt.Fprintln(stdout, "Response fields: unavailable")
+	} else {
+		fmt.Fprintf(stdout, "Response fields: %s\n", strings.Join(op.ResponseFields, ", "))
+	}
+	fmt.Fprintln(stdout, "Minimal examples:")
+	if containsString(op.ResponseFields, "title") {
+		fmt.Fprintln(stdout, "  titles only: --fields title")
+	}
+	if containsString(op.ResponseFields, "number") && containsString(op.ResponseFields, "title") && containsString(op.ResponseFields, "state") {
+		fmt.Fprintln(stdout, "  triage list: --fields number,title,state,updated_at")
+	}
+	fmt.Fprintln(stdout, "  choose only fields needed for the current task")
+}
+
+func listOrNone(values []string) string {
+	if len(values) == 0 {
+		return "none"
+	}
+	return strings.Join(values, ", ")
+}
+
+func hasArg(args []string, value string) bool {
+	for _, arg := range args {
+		if arg == value {
+			return true
+		}
+	}
+	return false
+}
+
+func containsString(values []string, value string) bool {
+	for _, item := range values {
+		if item == value {
+			return true
+		}
+	}
+	return false
 }
 
 func actionNames(actions []registry.Operation) []string {

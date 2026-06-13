@@ -66,6 +66,7 @@ func Generate(r io.Reader) (GeneratedRegistry, error) {
 					op.HasBody = true
 				}
 			}
+			op.ResponseFields = responseFields(methodOp.op.Responses, doc.Responses, doc.Definitions)
 			generated.Operations = append(generated.Operations, op)
 		}
 	}
@@ -108,6 +109,9 @@ func RenderGo(w io.Writer, generated GeneratedRegistry) error {
 		}
 		if len(op.QueryParams) > 0 {
 			fmt.Fprintf(&b, ", QueryParams: []string{%s}", quotedStrings(op.QueryParams))
+		}
+		if len(op.ResponseFields) > 0 {
+			fmt.Fprintf(&b, ", ResponseFields: []string{%s}", quotedStrings(op.ResponseFields))
 		}
 		if op.HasBody {
 			b.WriteString(", HasBody: true")
@@ -164,6 +168,58 @@ func selectedResource(tags []string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func responseFields(operationResponses map[string]Response, globalResponses map[string]Response, definitions map[string]Schema) []string {
+	if len(operationResponses) == 0 {
+		return nil
+	}
+	for _, code := range []string{"200", "201"} {
+		response, ok := operationResponses[code]
+		if !ok {
+			continue
+		}
+		return responseSchemaFields(response, globalResponses, definitions)
+	}
+	return nil
+}
+
+func responseSchemaFields(response Response, globalResponses map[string]Response, definitions map[string]Schema) []string {
+	if response.Ref != "" {
+		name := strings.TrimPrefix(response.Ref, "#/responses/")
+		global, ok := globalResponses[name]
+		if !ok {
+			return nil
+		}
+		return responseSchemaFields(global, globalResponses, definitions)
+	}
+	return schemaFields(response.Schema, definitions)
+}
+
+func schemaFields(schema *Schema, definitions map[string]Schema) []string {
+	if schema == nil {
+		return nil
+	}
+	if schema.Ref != "" {
+		name := strings.TrimPrefix(schema.Ref, "#/definitions/")
+		definition, ok := definitions[name]
+		if !ok {
+			return nil
+		}
+		return schemaFields(&definition, definitions)
+	}
+	if schema.Type == "array" && schema.Items != nil {
+		return schemaFields(schema.Items, definitions)
+	}
+	if len(schema.Properties) == 0 {
+		return nil
+	}
+	fields := make([]string, 0, len(schema.Properties))
+	for field := range schema.Properties {
+		fields = append(fields, field)
+	}
+	sort.Strings(fields)
+	return fields
 }
 
 var manualActions = map[string]string{

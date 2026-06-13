@@ -75,5 +75,8 @@ func (r Runner) Run(ctx context.Context, resource, action string, args []string)
 	if stdout == nil {
 		stdout = io.Discard
 	}
+	if len(inv.Fields) > 0 {
+		return output.WriteBodyWithFields(stdout, resp.Body, inv.Fields)
+	}
 	return output.WriteBody(stdout, resp.Body)
 }
